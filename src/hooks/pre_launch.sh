@@ -53,10 +53,38 @@ _dl_civitai() {
 }
 
 # 1. Core MiniMax H3 + SelfLift models (~41 GB) - enabled by default (set download_h3_combat=false to skip)
+#    h3_model options: hybrid (default), singularity_v3 (31.67 GB), singularity_v3_pruned (19.53 GB), both
 if [ "${download_h3_combat:-true}" = "true" ]; then
-    echo "[pre_launch] download_h3_combat=true -> downloading MiniMax H3 SelfLift core models..."
-    _dl_hf "https://huggingface.co/smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models/resolve/main/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors" \
-           "$cr_mdir/diffusion_models/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors"
+    _h3_model="${h3_model:-hybrid}"
+    echo "[pre_launch] download_h3_combat=true (h3_model=${_h3_model}) -> downloading MiniMax H3 core models..."
+
+    case "$_h3_model" in
+        hybrid)
+            _dl_hf "https://huggingface.co/smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models/resolve/main/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors" \
+                   "$cr_mdir/diffusion_models/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors"
+            ;;
+        singularity_v3)
+            _dl_hf "https://huggingface.co/DataifyResearch/Minimax-h3_Singularity_V3/resolve/main/Minimax-h3_Singularity_ref2va_v3_int8.safetensors" \
+                   "$cr_mdir/diffusion_models/Minimax-h3_Singularity_ref2va_v3_int8.safetensors"
+            ;;
+        singularity_v3_pruned)
+            _dl_hf "https://huggingface.co/DataifyResearch/Minimax-h3_Singularity_V3/resolve/main/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors" \
+                   "$cr_mdir/diffusion_models/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors"
+            ;;
+        both)
+            _dl_hf "https://huggingface.co/smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models/resolve/main/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors" \
+                   "$cr_mdir/diffusion_models/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors"
+            _dl_hf "https://huggingface.co/DataifyResearch/Minimax-h3_Singularity_V3/resolve/main/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors" \
+                   "$cr_mdir/diffusion_models/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors"
+            ;;
+        *)
+            echo "[pre_launch] warning: unknown h3_model='${_h3_model}', falling back to hybrid"
+            _dl_hf "https://huggingface.co/smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models/resolve/main/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors" \
+                   "$cr_mdir/diffusion_models/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors"
+            ;;
+    esac
+    unset _h3_model
+
     _dl_hf "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors" \
            "$cr_mdir/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
     _dl_hf "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors" \
@@ -69,10 +97,12 @@ if [ "${download_h3_combat:-true}" = "true" ]; then
            "$cr_mdir/vae_approx/taeh3.safetensors"
 fi
 
-# 2. Turbo LoRA + 6 Combat LoRAs from Civitai (enable via download_h3_combat_loras=true, set CIVITAI_TOKEN)
+# 2. Turbo LoRA (dmad v4) & 6 Combat LoRAs from Civitai
+#    - Set download_h3_turbo_lora=true to download only Turbo LoRA (ideal for Singularity V3 Animation/POV/UGC)
+#    - Set download_h3_combat_loras=true to download Turbo LoRA + all 6 Combat LoRAs (Ep4 Combat VFX)
+_lora_dir="$cr_mdir/loras/h3 video"
 if [ "${download_h3_combat_loras:-false}" = "true" ]; then
-    echo "[pre_launch] download_h3_combat_loras=true -> downloading Ep4 Turbo + Combat LoRAs..."
-    _lora_dir="$cr_mdir/loras/h3 video"
+    echo "[pre_launch] download_h3_combat_loras=true -> downloading Ep4 Turbo + 6 Combat LoRAs..."
     _dl_civitai "3391964" "$_lora_dir/minimax_h3_dmad_full_dareties_v4_step600_comfy_fro.safetensors"
     _dl_civitai "3465243" "$_lora_dir/H3_Fight_Flow_V2.safetensors"
     _dl_civitai "3415263" "$_lora_dir/SuperHunman v1.safetensors"
@@ -80,8 +110,11 @@ if [ "${download_h3_combat_loras:-false}" = "true" ]; then
     _dl_civitai "3366092" "$_lora_dir/Motion_Repair_V2.safetensors"
     _dl_civitai "3389300" "$_lora_dir/motion_speed_slider_mmh3_v1.1.safetensors"
     _dl_civitai "3395642" "$_lora_dir/h3-realism-people-t2v-i2v-r2v.safetensors"
-    unset _lora_dir
+elif [ "${download_h3_turbo_lora:-false}" = "true" ]; then
+    echo "[pre_launch] download_h3_turbo_lora=true -> downloading Turbo LoRA (dmad v4)..."
+    _dl_civitai "3391964" "$_lora_dir/minimax_h3_dmad_full_dareties_v4_step600_comfy_fro.safetensors"
 fi
+unset _lora_dir
 
 unset -f _dl_hf _dl_civitai
 unset cr_root cr_mdir wf_src wf_dest
